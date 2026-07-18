@@ -9,11 +9,12 @@ import {
   ChevronDown,
   Bell,
   Menu,
-  X
+  X,
+  Sparkles,
+  ArrowUpRight
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { Logo } from './Logo';
-import { MobileBottomNav } from './MobileBottomNav';
 import { useNotificationStore } from '../store/notificationStore';
 
 function formatTimeAgo(timestamp: number): string {
@@ -41,14 +42,13 @@ export const Layout: React.FC = () => {
     { name: 'Settings', href: '/settings', icon: Settings },
   ];
 
-  // Close sidebar on route change
-  React.useEffect(() => {
-    setSidebarOpen(false);
-  }, [location.pathname]);
-
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const handleNavClick = () => {
+    setSidebarOpen(false);
   };
 
   const currentPage = navigation.find(n => n.href === location.pathname);
@@ -68,10 +68,11 @@ export const Layout: React.FC = () => {
   const clearAllNotifications = useNotificationStore((s) => s.clearAll);
   const [notifOpen, setNotifOpen] = React.useState(false);
 
-  // Sort newest first
-  const sortedNotifs = [...notifications].sort((a, b) => b.createdAt - a.createdAt);
+  const sortedNotifs = React.useMemo(
+    () => [...notifications].sort((a, b) => b.createdAt - a.createdAt),
+    [notifications]
+  );
 
-  // Helper: icon per type (supports future types automatically)
   const getNotifIcon = (type: string) => {
     switch (type) {
       case 'export-done': return '✅';
@@ -87,7 +88,7 @@ export const Layout: React.FC = () => {
 
   const getNotifColor = (type: string) => {
     switch (type) {
-      case 'export-done': return 'bg-green-400';
+      case 'export-done': return 'bg-emerald-400';
       case 'export-failed': return 'bg-red-400';
       case 'export-progress': return 'bg-violet-400 animate-pulse';
       case 'product-update': return 'bg-purple-400';
@@ -97,25 +98,26 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0f14]">
+    <div className="min-h-screen bg-[#050507]">
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden animate-fade-in"
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 lg:hidden animate-fade-in"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar - Desktop always visible, Mobile as drawer */}
+      {/* ═══════════ Sidebar ═══════════ */}
       <aside className={`
-        fixed top-0 left-0 z-50 h-screen w-72 bg-[#12121a] border-r border-[#2a2a3e]
+        fixed top-0 left-0 z-50 h-screen w-72 
+        bg-[#08080c] border-r border-white/[0.06]
         transform transition-transform duration-300 ease-in-out
         lg:translate-x-0 lg:w-64
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="flex items-center justify-between p-6 border-b border-[#2a2a3e]">
+          <div className="flex items-center justify-between p-5 border-b border-white/[0.06]">
             <Logo size="sm" />
             <button 
               onClick={() => setSidebarOpen(false)}
@@ -126,45 +128,80 @@ export const Layout: React.FC = () => {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-            {navigation.map((item) => {
-              const isActive = location.pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  className={`
-                    flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium
-                    transition-all duration-200
-                    ${isActive 
-                      ? 'bg-violet-500/10 text-violet-400 border border-violet-500/30' 
-                      : 'text-gray-400 hover:text-white hover:bg-white/5'
-                    }
-                  `}
+          <nav className="flex-1 p-3 overflow-y-auto">
+            <p className="px-3 pt-4 pb-3 text-[10px] font-bold text-gray-600 uppercase tracking-[0.15em]">
+              Workspace
+            </p>
+            <div className="space-y-0.5">
+              {navigation.map((item) => {
+                const isActive = location.pathname === item.href;
+                return (
+                  <Link
+                    key={item.name}
+                    to={item.href}
+                    onClick={handleNavClick}
+                    className={`
+                      group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium
+                      transition-all duration-200
+                      ${isActive 
+                        ? 'bg-white/[0.06] text-white' 
+                        : 'text-gray-500 hover:text-white hover:bg-white/[0.03]'
+                      }
+                    `}
+                  >
+                    {isActive && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-violet-400 rounded-r-full" />
+                    )}
+                    <item.icon 
+                      className={`w-[18px] h-[18px] flex-shrink-0 transition-colors ${isActive ? 'text-violet-400' : ''}`} 
+                      strokeWidth={isActive ? 2.2 : 1.8} 
+                    />
+                    {item.name}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* Pro tip card */}
+            <div className="mt-8 mx-3 p-5 rounded-2xl border border-white/[0.06] bg-gradient-to-br from-violet-500/[0.08] to-transparent relative overflow-hidden">
+              <div className="absolute inset-0 mesh-bg opacity-40" />
+              <div className="relative">
+                <Sparkles className="w-5 h-5 text-violet-400 mb-3" />
+                <h4 className="text-sm font-semibold text-white mb-1">Pro tip</h4>
+                <p className="text-xs text-gray-400 leading-relaxed mb-3">
+                  Use the "Hype" script style for maximum viewer retention.
+                </p>
+                <Link 
+                  to="/new-project"
+                  onClick={handleNavClick}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-violet-300 hover:text-violet-200 transition-colors"
                 >
-                  <item.icon className="w-5 h-5 flex-shrink-0" />
-                  {item.name}
+                  Try it now
+                  <ArrowUpRight className="w-3 h-3" />
                 </Link>
-              );
-            })}
+              </div>
+            </div>
           </nav>
 
           {/* User section */}
-          <div className="p-4 border-t border-[#2a2a3e]">
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-[#1a1a24]">
-              <img
-                src={user?.avatar || `https://ui-avatars.com/api/?name=${user?.name || 'User'}&background=8b5cf6&color=fff`}
-                alt={user?.name}
-                className="w-10 h-10 rounded-full flex-shrink-0"
-              />
+          <div className="p-3 border-t border-white/[0.06]">
+            <div className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/[0.03] transition-colors cursor-pointer">
+              <div className="relative flex-shrink-0">
+                <img
+                  src={user?.avatar || `https://ui-avatars.com/api/?name=${user?.name || 'User'}&background=8b5cf6&color=fff`}
+                  alt={user?.name}
+                  className="w-9 h-9 rounded-full"
+                />
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border-2 border-[#08080c] rounded-full" />
+              </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{user?.name}</p>
-                <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+                <p className="text-sm font-semibold text-white truncate">{user?.name}</p>
+                <p className="text-[11px] text-gray-500 truncate">{user?.email}</p>
               </div>
             </div>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 w-full mt-3 px-4 py-2.5 text-sm text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
+              className="flex items-center gap-2 w-full mt-1 px-3.5 py-2.5 text-sm text-gray-500 hover:text-red-400 hover:bg-red-500/[0.06] rounded-xl transition-all"
             >
               <LogOut className="w-4 h-4" />
               Sign Out
@@ -176,7 +213,7 @@ export const Layout: React.FC = () => {
       {/* Main content */}
       <div className="lg:pl-64">
         {/* Top header */}
-        <header className="sticky top-0 z-30 bg-[#0f0f14]/80 backdrop-blur-xl border-b border-[#2a2a3e]">
+        <header className="sticky top-0 z-30 bg-[#050507]/80 backdrop-blur-xl border-b border-white/[0.06]">
           <div className="flex items-center justify-between px-4 lg:px-8 h-16">
             {/* Mobile menu button */}
             <button
@@ -186,9 +223,9 @@ export const Layout: React.FC = () => {
               <Menu className="w-6 h-6" />
             </button>
 
-            {/* Page title - hidden on mobile (shown in content) */}
+            {/* Page title */}
             <div className="hidden lg:block">
-              <h1 className="text-lg font-semibold text-white">
+              <h1 className="text-sm font-semibold text-gray-300">
                 {currentPage?.name || 'NarrateMM'}
               </h1>
             </div>
@@ -197,7 +234,7 @@ export const Layout: React.FC = () => {
             <div className="lg:hidden w-8" />
 
             {/* Right side actions */}
-            <div className="flex items-center gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3">
               {/* Notifications */}
               <div className="relative">
                 <button
@@ -205,11 +242,11 @@ export const Layout: React.FC = () => {
                     setNotifOpen(!notifOpen);
                     if (!notifOpen && unreadCount > 0) markAllAsRead();
                   }}
-                  className="relative p-2 text-gray-400 hover:text-white transition-colors"
+                  className="relative p-2 text-gray-400 hover:text-white transition-colors rounded-lg hover:bg-white/[0.04]"
                 >
                   <Bell className="w-5 h-5" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 bg-violet-500 rounded-full text-[10px] text-white font-bold flex items-center justify-center">
+                    <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 bg-violet-500 rounded-full text-[10px] text-white font-bold flex items-center justify-center ring-2 ring-[#050507]">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -218,9 +255,8 @@ export const Layout: React.FC = () => {
                 {notifOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setNotifOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#1a1a24] border border-[#2a2a3e] rounded-xl shadow-2xl z-20 overflow-hidden">
-                      {/* Header */}
-                      <div className="px-4 py-3 border-b border-[#2a2a3e] flex items-center justify-between">
+                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#0d0d14] border border-white/[0.08] rounded-2xl shadow-2xl z-20 overflow-hidden">
+                      <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
                         <h3 className="text-sm font-bold text-white">Notifications</h3>
                         {notifications.length > 0 && (
                           <button
@@ -235,7 +271,6 @@ export const Layout: React.FC = () => {
                         )}
                       </div>
 
-                      {/* List */}
                       <div className="max-h-96 overflow-y-auto">
                         {sortedNotifs.length === 0 ? (
                           <div className="p-8 text-center text-gray-500 text-sm">
@@ -251,8 +286,8 @@ export const Layout: React.FC = () => {
                                 markAsRead(n.id);
                                 setNotifOpen(false);
                               }}
-                              className={`p-4 border-b border-[#2a2a3e] cursor-pointer hover:bg-white/5 transition-colors ${
-                                !n.read ? 'bg-violet-500/5' : ''
+                              className={`p-4 border-b border-white/[0.04] cursor-pointer hover:bg-white/[0.03] transition-colors ${
+                                !n.read ? 'bg-violet-500/[0.04]' : ''
                               }`}
                             >
                               <div className="flex items-start gap-3">
@@ -269,9 +304,8 @@ export const Layout: React.FC = () => {
                                     {n.message}
                                   </p>
                                   
-                                  {/* Progress bar for in-progress exports */}
                                   {n.type === 'export-progress' && (
-                                    <div className="mt-2 h-1 bg-[#2a2a3e] rounded-full overflow-hidden">
+                                    <div className="mt-2 h-1 bg-white/[0.06] rounded-full overflow-hidden">
                                       <div
                                         className="h-full bg-gradient-to-r from-violet-500 to-purple-500 transition-all"
                                         style={{ width: `${n.metadata?.progress || 0}%` }}
@@ -303,11 +337,11 @@ export const Layout: React.FC = () => {
                 )}
               </div>
 
-              {/* User dropdown - mobile shows avatar only, desktop shows name */}
+              {/* User dropdown */}
               <div className="relative">
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white/5 transition-colors"
+                  className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white/[0.04] transition-colors"
                 >
                   <img
                     src={user?.avatar}
@@ -323,21 +357,21 @@ export const Layout: React.FC = () => {
                       className="fixed inset-0 z-10" 
                       onClick={() => setUserMenuOpen(false)} 
                     />
-                    <div className="absolute right-0 mt-2 w-48 bg-[#1a1a24] border border-[#2a2a3e] rounded-xl shadow-xl z-20 py-1">
-                      <div className="px-4 py-2 border-b border-[#2a2a3e] sm:hidden">
+                    <div className="absolute right-0 mt-2 w-48 bg-[#0d0d14] border border-white/[0.08] rounded-2xl shadow-2xl z-20 py-1 overflow-hidden">
+                      <div className="px-4 py-3 border-b border-white/[0.06] sm:hidden">
                         <p className="text-sm text-white font-medium truncate">{user?.name}</p>
                         <p className="text-xs text-gray-500 truncate">{user?.email}</p>
                       </div>
                       <Link
                         to="/settings"
-                        className="block px-4 py-2 text-sm text-gray-300 hover:bg-white/5"
+                        className="block px-4 py-2.5 text-sm text-gray-300 hover:bg-white/[0.04] hover:text-white transition-colors"
                         onClick={() => setUserMenuOpen(false)}
                       >
                         Settings
                       </Link>
                       <button
                         onClick={handleLogout}
-                        className="block w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-red-500/10"
+                        className="block w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/[0.06] transition-colors"
                       >
                         Sign Out
                       </button>
@@ -349,14 +383,11 @@ export const Layout: React.FC = () => {
           </div>
         </header>
 
-        {/* Page content - extra bottom padding on mobile for bottom nav */}
+        {/* Page content */}
         <main className="p-4 lg:p-8 pb-24 lg:pb-8">
           <Outlet />
         </main>
       </div>
-
-      {/* Mobile bottom navigation */}
-      <MobileBottomNav />
     </div>
   );
 };
