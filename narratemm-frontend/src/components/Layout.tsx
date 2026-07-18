@@ -14,7 +14,7 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { Logo } from './Logo';
+import { Logo } from './ui/Logo';
 import { useNotificationStore } from '../store/notificationStore';
 
 function formatTimeAgo(timestamp: number): string {

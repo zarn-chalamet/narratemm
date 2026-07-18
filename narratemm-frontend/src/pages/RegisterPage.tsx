@@ -4,7 +4,7 @@ import { Mail, Lock, User, Eye, EyeOff, AlertCircle, Check } from 'lucide-react'
 import { useAuthStore } from '../store/authStore';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Logo } from '../components/Logo';
+import { Logo } from '../components/ui/Logo';
 import { GoogleIcon } from '../components/icons/GoogleIcon';
 import { FacebookIcon } from '../components/icons/FacebookIcon';
 
