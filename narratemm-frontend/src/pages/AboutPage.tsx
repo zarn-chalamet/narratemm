@@ -116,14 +116,14 @@ export const AboutPage: React.FC = () => {
         {/* ═══════════ Top bar ═══════════ */}
         <div className="flex items-center justify-between mb-10 animate-fade-in-up">
           <button
-            onClick={() => navigate(isAuthenticated ? '/dashboard' : '/login')}
+            onClick={() => navigate(isAuthenticated ? '/dashboard' : '/')}
             className="group inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            {isAuthenticated ? 'Back to Dashboard' : 'Back to Login'}
+            {isAuthenticated ? 'Back to Dashboard' : 'Back to Landing'}
           </button>
 
-          <Logo size="sm" linkTo={isAuthenticated ? '/dashboard' : '/login'} />
+          <Logo size="sm" linkTo={isAuthenticated ? '/dashboard' : '/'} />
         </div>
 
         {/* ═══════════ HERO ═══════════ */}

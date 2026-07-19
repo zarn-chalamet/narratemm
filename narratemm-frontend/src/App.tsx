@@ -12,6 +12,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { resumeActiveExports } from './components/hooks/useExportWatcher';
 import { requestNotificationPermission } from './store/notificationStore';
 import { AboutPage } from './pages/AboutPage';
+import { LandingPage } from './pages/LandingPage';
 
 // Protected Route wrapper
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -53,6 +54,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         {/* Public routes */}
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={
           <PublicRoute>
             <LoginPage />
@@ -67,21 +69,16 @@ export default function App() {
         <Route path="/about" element={<AboutPage />} />
         
         {/* Protected routes */}
-        <Route path="/" element={
-          <ProtectedRoute>
-            <Layout />
-          </ProtectedRoute>
-        }>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="new-project" element={<NewProjectPage />} />
-          <Route path="project/:id" element={<ProjectPage />} />
-          <Route path="history" element={<HistoryPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+        <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/new-project" element={<NewProjectPage />} />
+          <Route path="/project/:id" element={<ProjectPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
         
         {/* Fallback */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
