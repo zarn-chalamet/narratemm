@@ -11,6 +11,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { resumeActiveExports } from './components/hooks/useExportWatcher';
 import { requestNotificationPermission } from './store/notificationStore';
+import { AboutPage } from './pages/AboutPage';
 
 // Protected Route wrapper
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -62,6 +63,8 @@ export default function App() {
             <RegisterPage />
           </PublicRoute>
         } />
+
+        <Route path="/about" element={<AboutPage />} />
         
         {/* Protected routes */}
         <Route path="/" element={

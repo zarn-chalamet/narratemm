@@ -185,7 +185,8 @@ export const Layout: React.FC = () => {
 
           {/* User section */}
           <div className="p-3 border-t border-white/[0.06]">
-            <div className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/[0.03] transition-colors cursor-pointer">
+            {/* Row 1: User info + sign out icon */}
+            <div className="flex items-center gap-3 p-2.5 rounded-xl group">
               <div className="relative flex-shrink-0">
                 <img
                   src={user?.avatar || `https://ui-avatars.com/api/?name=${user?.name || 'User'}&background=8b5cf6&color=fff`}
@@ -198,14 +199,32 @@ export const Layout: React.FC = () => {
                 <p className="text-sm font-semibold text-white truncate">{user?.name}</p>
                 <p className="text-[11px] text-gray-500 truncate">{user?.email}</p>
               </div>
+              <button
+                onClick={handleLogout}
+                title="Sign out"
+                className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-gray-600 hover:text-red-400 hover:bg-red-500/[0.06] transition-all"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 w-full mt-1 px-3.5 py-2.5 text-sm text-gray-500 hover:text-red-400 hover:bg-red-500/[0.06] rounded-xl transition-all"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </button>
+
+            {/* Row 2: Meta links */}
+            <div className="mt-2 pt-3 border-t border-white/[0.04] flex items-center justify-center gap-3 text-[10px] text-gray-600">
+              <Link to="/about" className="hover:text-violet-300 transition-colors">
+                About
+              </Link>
+              <span className="text-gray-800">·</span>
+              <a
+                href="https://github.com/zarn-chalamet/narratemm"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-violet-300 transition-colors"
+              >
+                GitHub
+              </a>
+              <span className="text-gray-800">·</span>
+              <span className="font-mono">v1.0</span>
+            </div>
           </div>
         </div>
       </aside>

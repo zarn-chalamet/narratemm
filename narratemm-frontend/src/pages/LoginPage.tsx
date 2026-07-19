@@ -246,6 +246,7 @@ export const LoginPage: React.FC = () => {
         <div className="w-full max-w-md mx-auto hidden lg:flex items-center justify-between text-[11px] text-gray-600 px-6 sm:px-8 pb-6 sm:pb-8 lg:pb-10 animate-fade-in-up stagger-3">
           <span>© {new Date().getFullYear()} NarrateMM</span>
           <div className="flex items-center gap-4">
+            <Link to="/about" className="hover:text-gray-400 transition-colors">About</Link>
             <a href="#" className="hover:text-gray-400 transition-colors">Privacy</a>
             <a href="#" className="hover:text-gray-400 transition-colors">Terms</a>
           </div>
