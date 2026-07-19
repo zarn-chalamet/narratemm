@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, Check, Upload, FileText, Mic, Scissors, Download,
   Play, Pause, RefreshCw, Loader2, Sparkles, Volume2, Image as ImageIcon,
   Type, Sliders, Wand2,
-  AlertCircle
+  AlertCircle, Film
 } from 'lucide-react';
 import { useProjectStore } from '../store/projectStore';
 import { transcriptService } from '../services/transcriptService';
@@ -13,7 +13,8 @@ import { voiceService } from '../services/voiceService';
 import { exportService, type ExportSettings } from '../services/exportService';
 import { Button } from '../components/ui/Button';
 import { SourceVideoPreview } from '../components/SourceVideoPreview';  // ← ADD
-import { api } from '../services/api';      
+import { api } from '../services/api';     
+import { useExportStatus, startExportWatcher } from '../components/hooks/useExportWatcher'; 
 
 const steps = [
   { id: 1, name: 'Upload', icon: Upload, description: 'Video uploaded' },
@@ -264,29 +265,30 @@ export const ProjectPage: React.FC = () => {
             </div>
           </div>
         </div>
-              {/* ═══════════ INLINE ACTION BAR ═══════════ */}
-        {currentStep < 6 && (
-          <div className="flex items-center justify-between gap-4 pt-2">
-            <Button
-              variant="ghost"
-              onClick={prevStep}
-              disabled={currentStep === 1}
-              leftIcon={<ArrowLeft className="w-4 h-4" />}
-              size="sm"
-            >
-              Previous
-            </Button>
+        
+        {/* ═══════════ INLINE ACTION BAR ═══════════ */}
+        <div className="flex items-center justify-between gap-4 pt-2">
+          <Button
+            variant="ghost"
+            onClick={prevStep}
+            disabled={currentStep === 1}
+            leftIcon={<ArrowLeft className="w-4 h-4" />}
+            size="sm"
+          >
+            Previous
+          </Button>
 
-            <div className="hidden md:flex items-center gap-2 text-[11px] text-gray-500">
-              <span className="w-1 h-1 rounded-full bg-violet-400" />
-              <span className="text-violet-300 font-semibold uppercase tracking-wider">
-                {steps[currentStep - 1].name}
-              </span>
-              <span className="text-gray-700">·</span>
-              <span>{steps[currentStep - 1].description}</span>
-              <span className="w-1 h-1 rounded-full bg-violet-400" />
-            </div>
+          <div className="hidden md:flex items-center gap-2 text-[11px] text-gray-500">
+            <span className="w-1 h-1 rounded-full bg-violet-400" />
+            <span className="text-violet-300 font-semibold uppercase tracking-wider">
+              {steps[currentStep - 1].name}
+            </span>
+            <span className="text-gray-700">·</span>
+            <span>{steps[currentStep - 1].description}</span>
+            <span className="w-1 h-1 rounded-full bg-violet-400" />
+          </div>
 
+          {currentStep < 6 ? (
             <Button
               onClick={nextStep}
               disabled={isProcessing}
@@ -295,8 +297,11 @@ export const ProjectPage: React.FC = () => {
             >
               {currentStep === 5 ? 'Start Export' : 'Next Step'}
             </Button>
-          </div>
-        )}
+          ) : (
+            // Invisible spacer to keep "Previous" left-aligned
+            <div className="w-[1px]" />
+          )}
+        </div>
       </div>
     </>
   );
@@ -306,11 +311,17 @@ export const ProjectPage: React.FC = () => {
 // STEP 1: UPLOAD
 // ─────────────────────────────────────────────────────────────────────────
 const Step1Upload: React.FC<{ project: any; onNext: () => void }> = ({ project }) => {
+  const { loadProjects } = useProjectStore();  // ← ADD
   const [videoReady, setVideoReady] = useState(!!project.videoPath);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  //Refresh store on mount to get latest project data (youtubeUrl, videoPath, etc.)
   useEffect(() => {
-    if (project.videoPath || !project.youtubeUrl) return;
+    loadProjects();
+  }, []);
+
+  useEffect(() => {
+    if (videoReady) return;
 
     const check = async () => {
       try {
@@ -321,60 +332,150 @@ const Step1Upload: React.FC<{ project: any; onNext: () => void }> = ({ project }
 
         if (response.status === 200 && response.data?.size > 1024) {
           setVideoReady(true);
-          if (pollRef.current) clearInterval(pollRef.current);
+          if (pollRef.current) {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+          }
         }
       } catch { /* keep polling */ }
     };
 
     check();
     pollRef.current = setInterval(check, 3000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [project.id, project.videoPath, project.youtubeUrl]);
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [project.id, videoReady]);
 
-  return (
-    <div className="text-center py-2">
-      <div className={`inline-flex items-center justify-center w-12 h-12 mb-4 rounded-xl border ${
-        videoReady 
-          ? 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border-emerald-500/30' 
-          : 'bg-gradient-to-br from-blue-500/20 to-cyan-500/10 border-blue-500/30'
-      }`}>
-        {videoReady
-          ? <Check className="w-6 h-6 text-emerald-400" strokeWidth={2.5} />
-          : <Loader2 className="w-6 h-6 text-blue-400 animate-spin" />
-        }
-      </div>
+  const isYoutube = !!project.youtubeUrl;
+  const aspectRatio = project.aspectRatio || '9:16';
 
-      <p className="text-[10px] font-bold uppercase tracking-[0.2em] mb-3 text-violet-400">
-        Step 01 · Source
-      </p>
-      <h2 className="text-xl sm:text-2xl font-bold text-white mb-1.5 tracking-tight">
-        {videoReady ? 'Video Ready' : 'Preparing Video...'}
-      </h2>
-      <p className="text-sm text-gray-500 mb-4 max-w-md mx-auto">
-        {project.youtubeUrl
-          ? `YouTube: ${project.youtubeUrl}`
-          : 'File uploaded successfully'}
-      </p>
-
-      {project.youtubeUrl && !videoReady && (
-        <div className="max-w-sm mx-auto mb-6 p-4 bg-white/[0.03] rounded-2xl border border-white/[0.06]">
-          <div className="flex items-center gap-3">
-            <Loader2 className="w-5 h-5 text-violet-400 animate-spin flex-shrink-0" />
-            <div className="text-left">
-              <p className="text-sm text-white font-medium">Downloading from YouTube</p>
-              <p className="text-xs text-gray-500 mt-0.5">This may take 1–2 minutes...</p>
-            </div>
+  // ═══════════ READY VIEW ═══════════
+  if (videoReady) {
+    return (
+      <div className="space-y-5 animate-fade-in">
+        {/* Header */}
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-400 mb-1.5">
+            Step 01 · Source
+          </p>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Video ready
+            </h2>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-400">
+              <span className="w-1 h-1 rounded-full bg-emerald-400" />
+              Uploaded
+            </span>
           </div>
         </div>
-      )}
 
-      {videoReady && (
-        <div className="inline-flex items-center gap-2.5 px-4 py-2 bg-white/[0.03] border border-white/[0.06] rounded-full">
-          <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={2.5} />
-          <span className="text-xs text-gray-500">Format:</span>
-          <span className="text-xs text-white font-mono font-semibold">{project.aspectRatio}</span>
+        {/* Inline meta */}
+        <div className="flex items-center flex-wrap gap-x-5 gap-y-2 text-[11px]">
+          <div className="flex items-center gap-1.5">
+            <span className="text-gray-600">Source</span>
+            <span className="inline-flex items-center gap-1 text-violet-300 font-medium">
+              {isYoutube ? (
+                <>
+                  <svg className="w-3 h-3 text-red-400" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                  </svg>
+                  YouTube
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3 h-3" />
+                  File Upload
+                </>
+              )}
+            </span>
+          </div>
+          <span className="text-gray-800">·</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-gray-600">Format</span>
+            <span className="text-gray-300 font-mono">{aspectRatio}</span>
+          </div>
+          {isYoutube && (
+            <>
+              <span className="text-gray-800 hidden sm:inline">·</span>
+              <div className="hidden sm:flex items-center gap-1.5 min-w-0">
+                <span className="text-gray-600">URL</span>
+                <a
+                  href={project.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gray-300 font-mono truncate max-w-[240px] hover:text-violet-300 transition-colors"
+                  title={project.youtubeUrl}
+                >
+                  {project.youtubeUrl}
+                </a>
+              </div>
+            </>
+          )}
         </div>
-      )}
+
+        {/* Footer hint — matches Step 2/3 pattern */}
+        <p className="text-[11px] text-gray-600 text-center pt-2">
+          Continue to the next step to generate a transcript
+        </p>
+      </div>
+    );
+  }
+
+  // ═══════════ PROCESSING VIEW ═══════════
+  return (
+    <div className="space-y-6 animate-fade-in">
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-400 mb-2">
+          Step 01 · Source
+        </p>
+        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+          {isYoutube ? 'Downloading from YouTube…' : 'Processing your file…'}
+        </h2>
+        <p className="text-[13px] text-gray-500 mt-1.5 leading-relaxed">
+          {isYoutube
+            ? 'yt-dlp is fetching the video. This usually takes 1–2 minutes.'
+            : 'Verifying and preparing your uploaded video.'}
+        </p>
+      </div>
+
+      <div className="space-y-4 py-4">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="text-gray-500 font-mono uppercase tracking-widest">
+            {isYoutube ? 'Downloading' : 'Processing'}
+          </span>
+          <span className="text-violet-300 font-mono font-semibold inline-flex items-center gap-1.5">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            Working…
+          </span>
+        </div>
+
+        <div className="h-1 bg-white/[0.05] rounded-full overflow-hidden">
+          <div className="h-full w-full bg-gradient-to-r from-violet-500/40 via-fuchsia-500/60 to-violet-500/40 rounded-full relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-center gap-x-4 pt-1 text-[11px]">
+          <div className="flex items-center gap-1.5">
+            <span className="text-gray-600">Source</span>
+            <span className="text-violet-300 font-medium">
+              {isYoutube ? 'YouTube' : 'File Upload'}
+            </span>
+          </div>
+          <span className="text-gray-800">·</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-gray-600">Format</span>
+            <span className="text-gray-300 font-mono">{aspectRatio}</span>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-gray-600 text-center pt-2">
+          {isYoutube
+            ? 'Feel free to wait or navigate away — we\'ll keep working'
+            : 'Almost ready…'}
+        </p>
+      </div>
     </div>
   );
 };
@@ -2798,10 +2899,8 @@ const SubtitleStyleEditor: React.FC<SubtitleStyleEditorProps> = ({
 };
 
 
-import { startExportWatcher, useExportStatus } from '../components/hooks/useExportWatcher.ts';
-
 // ─────────────────────────────────────────────────────────────────────────
-// STEP 6: EXPORT
+// STEP 6: EXPORT — Redesigned
 // ─────────────────────────────────────────────────────────────────────────
 const Step6Export: React.FC<any> = ({ project, exportSettings, exportJob, setExportJob }) => {
   const [isStarting, setIsStarting] = useState(false);
@@ -2811,7 +2910,6 @@ const Step6Export: React.FC<any> = ({ project, exportSettings, exportJob, setExp
 
   useEffect(() => {
     if (!liveStatus || !exportJob?.id) return;
-
     setExportJob((prev: any) => ({
       ...prev,
       status: liveStatus.type === 'export-done' ? 'done' :
@@ -2911,6 +3009,7 @@ const Step6Export: React.FC<any> = ({ project, exportSettings, exportJob, setExp
     document.body.removeChild(a);
   };
 
+  // ═══════════ DONE ═══════════
   if (exportJob?.status === 'done') {
     return (
       <ExportDoneView
@@ -2923,116 +3022,373 @@ const Step6Export: React.FC<any> = ({ project, exportSettings, exportJob, setExp
     );
   }
 
+  // ═══════════ FAILED ═══════════
   if (exportJob?.status === 'failed') {
     return (
-      <div className="text-center py-2">
-        <div className="inline-flex items-center justify-center w-12 h-12 mb-4 rounded-xl bg-gradient-to-br from-red-500/20 to-rose-500/10 border border-red-500/30">
-          <RefreshCw className="w-6 h-6 text-red-400" />
+      <div className="space-y-5 animate-fade-in">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-red-400 mb-2">
+            Step 06 · Export
+          </p>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Export Failed
+            </h2>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-500/10 border border-red-500/25 text-[10px] font-semibold text-red-400">
+              <span className="w-1 h-1 rounded-full bg-red-400" />
+              Error
+            </span>
+          </div>
         </div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] mb-3 text-red-400">
-          Failed
-        </p>
-        <h2 className="text-xl sm:text-2xl font-bold text-white mb-1.5 tracking-tight">Export Failed</h2>
-        <p className="text-sm text-red-300 mb-5 max-w-md mx-auto">
-          {exportJob.errorMessage || 'Unknown error occurred'}
-        </p>
-        <Button onClick={() => setExportJob(null)} leftIcon={<RefreshCw className="w-4 h-4" />} size="lg">
-          Try Again
-        </Button>
+
+        {/* Error detail */}
+        <div className="flex items-start gap-3.5 p-4 bg-red-500/[0.04] border border-red-500/20 rounded-2xl">
+          <div className="w-9 h-9 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <AlertCircle className="w-4 h-4 text-red-400" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-red-300 font-medium mb-1">Something went wrong</p>
+            <p className="text-xs text-red-400/70 leading-relaxed">
+              {exportJob.errorMessage || 'An unknown error occurred during video rendering. Please try again.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Recovery */}
+        <div className="flex items-center justify-between pt-2 border-t border-white/[0.04]">
+          <p className="text-[11px] text-gray-600">
+            Your settings are preserved — just hit retry
+          </p>
+          <Button
+            onClick={() => setExportJob(null)}
+            leftIcon={<RefreshCw className="w-4 h-4" />}
+            size="md"
+          >
+            Try Again
+          </Button>
+        </div>
       </div>
     );
   }
 
+  // ═══════════ PROCESSING ═══════════
   if (isStarting || exportJob?.status === 'processing') {
     const progress = exportJob?.progress ?? 0;
     const isInitializing = isStarting && !exportJob;
+
+    // Estimate remaining time
+    const getEstimateText = () => {
+      if (isInitializing) return 'Preparing pipeline…';
+      if (progress < 10) return 'Warming up FFmpeg…';
+      if (progress < 30) return 'Rendering subtitle overlays…';
+      if (progress < 60) return 'Compositing video layers…';
+      if (progress < 80) return 'Mixing audio tracks…';
+      if (progress < 95) return 'Finalizing output…';
+      return 'Almost there…';
+    };
+
     return (
-      <div className="text-center py-2">
-        <div className="inline-flex items-center justify-center w-12 h-12 mb-4 rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/10 border border-violet-500/30 relative">
-          <span className="absolute inset-0 rounded-xl bg-violet-500/30 blur-md -z-10 animate-pulse" />
-          <Loader2 className="w-6 h-6 text-violet-300 animate-spin" />
-        </div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] mb-3 text-violet-400">
-          Processing
-        </p>
-        <h2 className="text-xl sm:text-2xl font-bold text-white mb-1.5 tracking-tight">
-          {isInitializing ? 'Initializing...' : 'Rendering Video...'}
-        </h2>
-        <p className="text-sm text-gray-500 mb-4">
-          {isInitializing ? 'Preparing FFmpeg pipeline' : 'FFmpeg is combining everything'}
-        </p>
-        
-        <div className="max-w-md mx-auto mb-5 p-3 bg-emerald-500/[0.06] border border-emerald-500/30 rounded-xl">
-          <p className="text-xs text-emerald-300">
-            ✨ Feel free to navigate away — we'll notify you when it's done!
+      <div className="space-y-6 animate-fade-in">
+        {/* Header */}
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-400 mb-2">
+            Step 06 · Export
+          </p>
+          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+            {isInitializing ? 'Initializing export…' : 'Rendering your video'}
+          </h2>
+          <p className="text-[13px] text-gray-500 mt-1.5 leading-relaxed">
+            FFmpeg is combining video, voice-over, subtitles, and watermark into one file.
           </p>
         </div>
 
-        <div className="max-w-md mx-auto">
-          <div className="flex justify-between mb-2 text-xs font-medium">
-            <span className="text-gray-500 uppercase tracking-widest">{isInitializing ? 'Status' : 'Progress'}</span>
-            <span className="text-violet-300 font-mono font-semibold">
-              {isInitializing ? 'Starting...' : `${progress}%`}
-            </span>
+        {/* Main progress card */}
+        <div className="rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
+          {/* Progress visualization */}
+          <div className="p-6 space-y-5">
+            {/* Circular-ish progress with number */}
+            <div className="flex items-center gap-5">
+              <div className="relative w-20 h-20 flex-shrink-0">
+                {/* Background ring */}
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 80 80">
+                  <circle
+                    cx="40" cy="40" r="34"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.04)"
+                    strokeWidth="6"
+                  />
+                  <circle
+                    cx="40" cy="40" r="34"
+                    fill="none"
+                    stroke="url(#progress-gradient)"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={`${2 * Math.PI * 34}`}
+                    strokeDashoffset={`${2 * Math.PI * 34 * (1 - (isInitializing ? 0 : progress / 100))}`}
+                    className="transition-all duration-700 ease-out"
+                  />
+                  <defs>
+                    <linearGradient id="progress-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#8b5cf6" />
+                      <stop offset="100%" stopColor="#d946ef" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                {/* Center number */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  {isInitializing ? (
+                    <Loader2 className="w-5 h-5 text-violet-400 animate-spin" />
+                  ) : (
+                    <span className="text-xl font-bold text-white font-mono tabular-nums">
+                      {progress}
+                      <span className="text-xs text-gray-500">%</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-white font-semibold mb-1">{getEstimateText()}</p>
+                <div className="flex items-center gap-3 text-[11px] text-gray-500">
+                  <span className="flex items-center gap-1.5">
+                    <span className="relative flex w-1.5 h-1.5">
+                      <span className="absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75 animate-ping" />
+                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-violet-400" />
+                    </span>
+                    Processing
+                  </span>
+                  <span className="text-gray-700">·</span>
+                  <span className="font-mono tabular-nums text-violet-300">
+                    {formatElapsed(elapsedTime)}
+                  </span>
+                  <span className="text-gray-700">·</span>
+                  <span>elapsed</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Linear progress bar */}
+            <div>
+              <div className="h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
+                {isInitializing ? (
+                  <div className="h-full w-full relative overflow-hidden rounded-full">
+                    <div className="absolute inset-0 bg-gradient-to-r from-violet-500/40 via-fuchsia-500/60 to-violet-500/40 animate-pulse" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
+                  </div>
+                ) : (
+                  <div
+                    className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500 rounded-full transition-all duration-700 ease-out relative overflow-hidden"
+                    style={{ width: `${progress}%` }}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="h-2 bg-white/[0.05] rounded-full overflow-hidden">
-            {isInitializing ? (
-              <div className="h-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-violet-500 animate-pulse rounded-full" style={{ width: '100%' }} />
-            ) : (
-              <div className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all duration-500 rounded-full"
-                style={{ width: `${progress}%` }} />
-            )}
+
+          {/* Time estimate banner */}
+          <div className="px-6 py-3.5 bg-white/[0.015] border-t border-white/[0.04]">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center flex-shrink-0">
+                <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-gray-300 font-medium">Estimated time: 5–10 minutes</p>
+                <p className="text-[11px] text-gray-600 mt-0.5">
+                  Depends on video length, subtitle count, and system resources
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="flex justify-between items-center mt-3 text-xs">
-            <span className="text-gray-500">
-              Elapsed: <span className="text-violet-300 font-mono font-semibold">{formatElapsed(elapsedTime)}</span>
-            </span>
+        </div>
+
+        {/* Tips while waiting */}
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-500/[0.04] border border-emerald-500/15">
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+            </div>
+            <div>
+              <p className="text-xs text-emerald-300 font-semibold mb-0.5">Navigate freely</p>
+              <p className="text-[11px] text-gray-500 leading-relaxed">
+                You can leave this page — we'll send a notification when your video is ready.
+              </p>
+            </div>
           </div>
+          <div className="flex items-start gap-3 p-4 rounded-2xl bg-violet-500/[0.04] border border-violet-500/15">
+            <div className="w-7 h-7 rounded-lg bg-violet-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <Sliders className="w-3.5 h-3.5 text-violet-400" />
+            </div>
+            <div>
+              <p className="text-xs text-violet-300 font-semibold mb-0.5">What's happening?</p>
+              <p className="text-[11px] text-gray-500 leading-relaxed">
+                FFmpeg is rendering Burmese subtitle PNGs, mixing audio, and encoding the final MP4.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Meta footer */}
+        <div className="flex items-center justify-between pt-1 text-[11px] text-gray-600">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-gray-500">{exportSettings.aspectRatio || project.aspectRatio}</span>
+            <span className="text-gray-800">·</span>
+            <span>{exportSettings.subtitleEnabled ? `Sub ${exportSettings.subtitleSize}px` : 'No subs'}</span>
+            <span className="text-gray-800">·</span>
+            <span>VO {exportSettings.audioMix}%</span>
+          </div>
+          <span className="text-gray-700">Powered by FFmpeg</span>
         </div>
       </div>
     );
   }
 
+  // ═══════════ IDLE — Ready to export ═══════════
   return (
-    <div className="text-center py-2">
-      <div className="inline-flex items-center justify-center w-12 h-12 mb-4 rounded-xl bg-gradient-to-br from-orange-500/20 to-amber-500/10 border border-orange-500/30">
-        <Download className="w-6 h-6 text-orange-400" />
+    <div className="space-y-6 animate-fade-in">
+      {/* Header */}
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-violet-400 mb-2">
+          Step 06 · Export
+        </p>
+        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+          Export your video
+        </h2>
+        <p className="text-[13px] text-gray-500 mt-1.5 leading-relaxed">
+          Everything looks good. Review your settings below and start the render.
+        </p>
       </div>
-      <p className="text-[10px] font-bold uppercase tracking-[0.2em] mb-3 text-violet-400">
-        Step 06 · Export
-      </p>
-      <h2 className="text-xl sm:text-2xl font-bold text-white mb-1.5 tracking-tight">Ready to Export</h2>
-      <p className="text-sm text-gray-500 mb-5 max-w-md mx-auto">
-        FFmpeg will combine your video with voice-over, subtitles, and watermark.
-      </p>
-      <div className="bg-gradient-to-br from-white/[0.03] to-white/[0.01] border border-white/[0.06] rounded-2xl p-5 max-w-sm mx-auto mb-5 text-left">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-4">Export Summary</h3>
-        <div className="space-y-2.5 text-sm">
-          <div className="flex justify-between items-center">
-            <span className="text-gray-500 text-xs">Aspect Ratio</span>
-            <span className="text-white font-mono font-semibold text-xs">{exportSettings.aspectRatio || project.aspectRatio}</span>
-          </div>
-          <div className="flex justify-between items-center">
-            <span className="text-gray-500 text-xs">Subtitles</span>
-            <span className={`text-xs font-medium ${exportSettings.subtitleEnabled ? 'text-emerald-400' : 'text-gray-600'}`}>
-              {exportSettings.subtitleEnabled ? `✓ ${exportSettings.subtitleFont} ${exportSettings.subtitleSize}px` : 'Disabled'}
+
+      {/* Settings summary card */}
+      <div className="rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
+        <div className="px-5 py-4 border-b border-white/[0.04]">
+          <h3 className="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500">
+            Export Configuration
+          </h3>
+        </div>
+
+        <div className="divide-y divide-white/[0.04]">
+          {/* Format */}
+          <div className="flex items-center justify-between px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+                <Film className="w-3.5 h-3.5 text-violet-400" />
+              </div>
+              <div>
+                <p className="text-sm text-white font-medium">Format</p>
+                <p className="text-[11px] text-gray-600">Output aspect ratio</p>
+              </div>
+            </div>
+            <span className="text-sm font-mono font-semibold text-violet-300">
+              {exportSettings.aspectRatio || project.aspectRatio}
             </span>
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-gray-500 text-xs">Watermark</span>
-            <span className={`text-xs font-medium ${exportSettings.logoPath ? 'text-emerald-400' : 'text-gray-600'}`}>
-              {exportSettings.logoPath ? `✓ ${exportSettings.logoPosition}` : 'None'}
+
+          {/* Subtitles */}
+          <div className="flex items-center justify-between px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
+                <Type className="w-3.5 h-3.5 text-blue-400" />
+              </div>
+              <div>
+                <p className="text-sm text-white font-medium">Subtitles</p>
+                <p className="text-[11px] text-gray-600">
+                  {exportSettings.subtitleEnabled
+                    ? `${exportSettings.subtitleFont} · ${exportSettings.subtitleSize}px`
+                    : 'Not included'}
+                </p>
+              </div>
+            </div>
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+              exportSettings.subtitleEnabled
+                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/25'
+                : 'bg-white/[0.04] text-gray-600 border border-white/[0.06]'
+            }`}>
+              <span className={`w-1 h-1 rounded-full ${exportSettings.subtitleEnabled ? 'bg-emerald-400' : 'bg-gray-600'}`} />
+              {exportSettings.subtitleEnabled ? 'On' : 'Off'}
             </span>
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-gray-500 text-xs">Audio</span>
-            <span className="text-white text-xs font-mono">Orig {100 - (exportSettings.audioMix || 70)}% / VO {exportSettings.audioMix || 70}%</span>
+
+          {/* Watermark */}
+          <div className="flex items-center justify-between px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-pink-500/10 border border-pink-500/20 flex items-center justify-center">
+                <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+              </div>
+              <div>
+                <p className="text-sm text-white font-medium">Watermark</p>
+                <p className="text-[11px] text-gray-600">
+                  {exportSettings.logoPath
+                    ? `Position: ${(exportSettings.logoPosition || 'bottom-right').replace('-', ' ')}`
+                    : 'No logo added'}
+                </p>
+              </div>
+            </div>
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+              exportSettings.logoPath
+                ? 'bg-pink-500/10 text-pink-400 border border-pink-500/25'
+                : 'bg-white/[0.04] text-gray-600 border border-white/[0.06]'
+            }`}>
+              <span className={`w-1 h-1 rounded-full ${exportSettings.logoPath ? 'bg-pink-400' : 'bg-gray-600'}`} />
+              {exportSettings.logoPath ? 'Added' : 'None'}
+            </span>
+          </div>
+
+          {/* Audio mix */}
+          <div className="flex items-center justify-between px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
+                <Volume2 className="w-3.5 h-3.5 text-orange-400" />
+              </div>
+              <div>
+                <p className="text-sm text-white font-medium">Audio Mix</p>
+                <p className="text-[11px] text-gray-600">
+                  Original {100 - (exportSettings.audioMix || 70)}% · Voice-over {exportSettings.audioMix || 70}%
+                </p>
+              </div>
+            </div>
+            <span className="text-sm font-mono font-semibold text-orange-300">
+              {exportSettings.audioMix || 70}%
+            </span>
           </div>
         </div>
       </div>
-      <Button size="lg" onClick={handleStartExport} leftIcon={<Play className="w-5 h-5" />} disabled={isStarting}>
-        Start Export
-      </Button>
+
+      {/* Time estimate */}
+      <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-amber-500/[0.04] border border-amber-500/15">
+        <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+          <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <p className="text-xs text-amber-300 font-semibold mb-0.5">
+            Export takes approximately 5–10 minutes
+          </p>
+          <p className="text-[11px] text-gray-500 leading-relaxed">
+            Processing time depends on video length and subtitle density. You can navigate away freely — we'll notify you when it's done.
+          </p>
+        </div>
+      </div>
+
+      {/* Footer — CTA */}
+      <div className="flex items-center justify-between pt-2 border-t border-white/[0.04]">
+        <div className="text-[11px] text-gray-500 flex items-center gap-2">
+          <Sparkles className="w-3 h-3 text-violet-400" />
+          <span>Powered by <span className="text-gray-300 font-medium">FFmpeg</span></span>
+        </div>
+        <Button
+          onClick={handleStartExport}
+          disabled={isStarting}
+          leftIcon={<Play className="w-4 h-4" />}
+          size="md"
+        >
+          Start Export
+        </Button>
+      </div>
     </div>
   );
 };
@@ -3068,53 +3424,92 @@ const ExportDoneView: React.FC<ExportDoneViewProps> = ({
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="text-center">
-        <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 shadow-lg shadow-emerald-500/10">
-          <Check className="w-6 h-6 text-emerald-400" strokeWidth={2.5} />
+      {/* Header */}
+      <div className="flex items-start justify-between flex-wrap gap-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400 mb-1.5">
+            Step 06 · Export
+          </p>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Your video is ready
+            </h2>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-400">
+              <span className="w-1 h-1 rounded-full bg-emerald-400" />
+              Complete
+            </span>
+          </div>
         </div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] mb-3 text-emerald-400">
-          ✓ Complete
-        </p>
-        <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent mb-1 tracking-tight">
-          Export Complete!
-        </h2>
-        <p className="text-sm text-gray-500">
-          Watch the preview, then save your video
-        </p>
+
+        <button
+          onClick={onReExport}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:text-white hover:bg-white/[0.04] transition-all"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Re-export
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+      {/* Inline meta */}
+      <div className="flex items-center flex-wrap gap-x-5 gap-y-2 text-[11px]">
+        <div className="flex items-center gap-1.5">
+          <span className="text-gray-600">Format</span>
+          <span className="text-violet-300 font-mono font-semibold">{aspectRatio}</span>
+        </div>
+        {videoDuration > 0 && (
+          <>
+            <span className="text-gray-800">·</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-gray-600">Duration</span>
+              <span className="text-gray-300 font-mono tabular-nums">{formatDuration(videoDuration)}</span>
+            </div>
+          </>
+        )}
+        <span className="text-gray-800">·</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-gray-600">Subtitles</span>
+          <span className={exportSettings?.subtitleEnabled ? 'text-emerald-400 font-medium' : 'text-gray-500'}>
+            {exportSettings?.subtitleEnabled ? 'On' : 'Off'}
+          </span>
+        </div>
+        <span className="text-gray-800">·</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-gray-600">Voice mix</span>
+          <span className="text-gray-300 font-mono tabular-nums">{exportSettings?.audioMix || 70}%</span>
+        </div>
+      </div>
+
+      {/* Two-column: Video + Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        {/* ─── Video preview ─── */}
         <div className="lg:col-span-3">
-          <div className="bg-gradient-to-br from-white/[0.03] to-white/[0.01] border border-white/[0.06] rounded-2xl p-4 h-full">
-            <div className="flex items-center justify-center h-full">
+          <div className="rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
+            <div className="flex items-center justify-center p-4">
               <div
-                className="relative bg-black rounded-xl overflow-hidden shadow-2xl ring-1 ring-violet-500/20 w-full"
+                className="relative bg-black rounded-xl overflow-hidden shadow-2xl w-full"
                 style={{
                   aspectRatio: cssAspectRatio,
-                  maxHeight: '550px',
-                  maxWidth: aspectRatio === '9:16' || aspectRatio === '4:5' ? '350px' : '100%',
+                  maxHeight: '520px',
+                  maxWidth: aspectRatio === '9:16' || aspectRatio === '4:5' ? '320px' : '100%',
                   margin: '0 auto',
                 }}
               >
+                {/* Loading overlay */}
                 {!videoLoaded && !videoError && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-gray-900 to-black z-10">
-                    <div className="relative">
-                      <div className="absolute inset-0 bg-violet-500/30 blur-xl rounded-full" />
-                      <Loader2 className="relative w-8 h-8 text-violet-300 animate-spin" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-3 font-medium uppercase tracking-widest">Loading...</p>
+                    <Loader2 className="w-6 h-6 text-violet-400 animate-spin" />
+                    <p className="text-[11px] text-gray-500 mt-2.5 font-medium uppercase tracking-widest">
+                      Loading preview
+                    </p>
                   </div>
                 )}
 
+                {/* Error overlay */}
                 {videoError && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-red-900/30 to-black z-10 p-6">
-                    <div className="w-12 h-12 rounded-full bg-red-500/20 border border-red-500/30 flex items-center justify-center mb-3">
-                      <RefreshCw className="w-6 h-6 text-red-400" />
-                    </div>
-                    <p className="text-sm text-red-300 text-center font-medium">{videoError}</p>
-                    <p className="text-xs text-gray-500 text-center mt-1">
-                      You can still save the file
-                    </p>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-10 p-6">
+                    <AlertCircle className="w-6 h-6 text-red-400 mb-2" />
+                    <p className="text-xs text-red-300 text-center">{videoError}</p>
+                    <p className="text-[11px] text-gray-500 mt-1">You can still download the file</p>
                   </div>
                 )}
 
@@ -3127,7 +3522,7 @@ const ExportDoneView: React.FC<ExportDoneViewProps> = ({
                   onLoadedData={() => setVideoLoaded(true)}
                   onLoadedMetadata={(e) => setVideoDuration(e.currentTarget.duration)}
                   onError={() => {
-                    setVideoError('Failed to load preview');
+                    setVideoError('Preview unavailable');
                     setVideoLoaded(true);
                   }}
                 >
@@ -3135,110 +3530,86 @@ const ExportDoneView: React.FC<ExportDoneViewProps> = ({
                 </video>
               </div>
             </div>
+
+            {/* Subtle bottom text */}
+            <div className="px-4 py-2.5 border-t border-white/[0.04]">
+              <p className="text-[11px] text-gray-600 text-center">
+                Playback preview — download for full quality
+              </p>
+            </div>
           </div>
         </div>
 
+        {/* ─── Right panel ─── */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="bg-gradient-to-br from-white/[0.03] to-white/[0.01] border border-white/[0.06] rounded-2xl p-5">
-            <h3 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-4 flex items-center gap-2">
-              <span className="w-1 h-3 bg-violet-500 rounded-full" />
-              Video Details
-            </h3>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between py-2 border-b border-white/[0.06]">
-                <span className="text-xs text-gray-500">Format</span>
-                <span className="text-sm font-mono font-semibold text-violet-300">
-                  {aspectRatio}
-                </span>
+          {/* Download CTA */}
+          <button
+            onClick={onDownload}
+            className="group w-full p-5 rounded-2xl bg-gradient-to-br from-white/[0.04] to-white/[0.02] border border-white/[0.06] hover:border-emerald-500/40 transition-all duration-300 hover:shadow-xl hover:shadow-emerald-500/10 text-left"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+                <Download className="w-5 h-5 text-emerald-400" />
               </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-white group-hover:text-emerald-300 transition-colors">
+                  Save Video
+                </p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Download MP4 to your device
+                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-gray-600 group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+            </div>
+          </button>
 
-              {videoDuration > 0 && (
-                <div className="flex items-center justify-between py-2 border-b border-white/[0.06]">
-                  <span className="text-xs text-gray-500">Duration</span>
-                  <span className="text-sm font-mono font-semibold text-blue-300">
-                    {formatDuration(videoDuration)}
-                  </span>
+          {/* Video details */}
+          <div className="rounded-2xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.04]">
+              <h3 className="text-[10px] font-bold uppercase tracking-[0.15em] text-gray-500 flex items-center gap-2">
+                <span className="w-1 h-3 bg-violet-500 rounded-full" />
+                Details
+              </h3>
+            </div>
+
+            <div className="divide-y divide-white/[0.04]">
+              {[
+                { label: 'Format', value: aspectRatio, color: 'text-violet-300' },
+                ...(videoDuration > 0 ? [{ label: 'Duration', value: formatDuration(videoDuration), color: 'text-blue-300' }] : []),
+                { label: 'Subtitles', value: exportSettings?.subtitleEnabled ? `${exportSettings.subtitleFont}` : 'Off', color: exportSettings?.subtitleEnabled ? 'text-emerald-400' : 'text-gray-600' },
+                { label: 'Watermark', value: exportSettings?.logoPath ? 'Added' : 'None', color: exportSettings?.logoPath ? 'text-pink-400' : 'text-gray-600' },
+                { label: 'Voice mix', value: `${exportSettings?.audioMix || 70}%`, color: 'text-orange-300' },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-[11px] text-gray-500">{row.label}</span>
+                  <span className={`text-xs font-mono font-semibold ${row.color}`}>{row.value}</span>
                 </div>
-              )}
-
-              <div className="flex items-center justify-between py-2 border-b border-white/[0.06]">
-                <span className="text-xs text-gray-500">Subtitles</span>
-                <span className={`text-sm font-medium ${
-                  exportSettings?.subtitleEnabled ? 'text-emerald-400' : 'text-gray-600'
-                }`}>
-                  {exportSettings?.subtitleEnabled ? '✓ On' : '✗ Off'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between py-2 border-b border-white/[0.06]">
-                <span className="text-xs text-gray-500">Watermark</span>
-                <span className={`text-sm font-medium ${
-                  exportSettings?.logoPath ? 'text-pink-400' : 'text-gray-600'
-                }`}>
-                  {exportSettings?.logoPath ? '✓ Added' : '✗ None'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between py-2">
-                <span className="text-xs text-gray-500">Voice Mix</span>
-                <span className="text-sm font-mono font-semibold text-orange-300">
-                  {exportSettings?.audioMix || 70}%
-                </span>
-              </div>
+              ))}
             </div>
           </div>
 
-          <div className="space-y-3">
-            <button
-              onClick={onDownload}
-              className="group w-full relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/10 to-emerald-500/5 border border-emerald-500/30 hover:border-emerald-400/60 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-emerald-500/20"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/0 to-teal-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-              
-              <div className="relative flex items-center gap-3">
-                <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/20 border border-emerald-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <Download className="w-5 h-5 text-emerald-400" />
-                </div>
-                <div className="text-left flex-1 min-w-0">
-                  <p className="font-bold text-emerald-400 group-hover:text-emerald-300 transition-colors text-sm">
-                    Save Video
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Download to your device
-                  </p>
-                </div>
+          {/* Re-export option */}
+          <button
+            onClick={onReExport}
+            className="group w-full p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] hover:border-orange-500/30 transition-all text-left"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center flex-shrink-0">
+                <RefreshCw className="w-4 h-4 text-orange-400" />
               </div>
-            </button>
-
-            <button
-              onClick={onReExport}
-              className="group w-full relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-orange-500/10 via-amber-500/10 to-orange-500/5 border border-orange-500/30 hover:border-orange-400/60 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-orange-500/20"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-orange-500/0 to-amber-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-              
-              <div className="relative flex items-center gap-3">
-                <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-gradient-to-br from-orange-500/20 to-amber-500/20 border border-orange-500/30 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <RefreshCw className="w-5 h-5 text-orange-400" />
-                </div>
-                <div className="text-left flex-1 min-w-0">
-                  <p className="font-bold text-orange-400 group-hover:text-orange-300 transition-colors text-sm">
-                    Try Again
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Change settings and re-make
-                  </p>
-                </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-orange-400 font-semibold group-hover:text-orange-300 transition-colors">
+                  Change settings & re-export
+                </p>
+                <p className="text-[11px] text-gray-600 mt-0.5">Go back to adjust and render again</p>
               </div>
-            </button>
-          </div>
+            </div>
+          </button>
 
-          <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3">
-            <p className="text-[11px] text-gray-500 text-center leading-relaxed">
-              💡 Your video is saved on the server.<br />
-              You can preview it anytime.
-            </p>
-          </div>
+          {/* Hint */}
+          <p className="text-[11px] text-gray-600 text-center leading-relaxed px-2">
+            Your video is saved on the server and can be previewed anytime from the dashboard.
+          </p>
         </div>
       </div>
     </div>
