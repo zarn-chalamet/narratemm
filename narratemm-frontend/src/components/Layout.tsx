@@ -117,7 +117,7 @@ export const Layout: React.FC = () => {
       `}>
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="flex items-center justify-between p-5 border-b border-white/[0.06]">
+          <div className="flex items-center justify-between h-16 px-5 border-b border-white/[0.06]">
             <Logo size="sm" />
             <button 
               onClick={() => setSidebarOpen(false)}
