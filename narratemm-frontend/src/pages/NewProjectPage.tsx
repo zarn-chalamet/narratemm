@@ -277,14 +277,6 @@ export const NewProjectPage: React.FC = () => {
 
   return (
     <div className="max-w-[1400px] mx-auto pb-32 lg:pb-8">
-      {/* Back button */}
-      <button
-        onClick={() => navigate('/dashboard')}
-        className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-white transition-colors mb-4 sm:mb-6 group"
-      >
-        <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-        Back to Dashboard
-      </button>
 
       {/* Header */}
       <header className="mb-6 sm:mb-10 animate-fade-in-up">
