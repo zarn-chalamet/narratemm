@@ -1,18 +1,37 @@
-# 🎬 NarrateMM
+# <img src="./narratemm-frontend/public/logo.svg" alt="MovieFinder Logo" width="26" /> NarrateMM
 
 <div align="center">
 
 **AI-Powered Burmese Video Recap Generator**
 
-Transform any video into engaging recap content with AI-generated Burmese scripts, natural voice-overs, and perfectly rendered Myanmar subtitles.
+Turn any video into a professional Burmese recap — automatically. AI transcription, script generation, natural voice-over, and perfect Myanmar subtitles in one automated workflow.
 
-![Status](https://img.shields.io/badge/status-in--development-yellow)
+![Status](https://img.shields.io/badge/status-active-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Java](https://img.shields.io/badge/Java-17+-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen)
 ![React](https://img.shields.io/badge/React-18-61dafb)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6)
 
 </div>
+
+---
+
+## The Problem
+
+Creating a Burmese recap video used to take **2+ hours** of manual work across multiple tools:
+
+YouTube downloader → Transcription service → ChatGPT for Burmese script → Google TTS website → Download audio → Video editor (CapCut) → Fight with broken Myanmar subtitles → Manual audio sync → Export
+
+**8 disconnected tools. Constant context-switching. Broken Burmese subtitles.**
+
+## The Solution
+
+NarrateMM replaces the entire workflow with **one automated pipeline**:
+
+Paste URL → AI does everything → Download finished video
+
+**5 minutes. One tool. Perfect Burmese subtitles.**
 
 ---
 
@@ -29,6 +48,49 @@ Transform any video into engaging recap content with AI-generated Burmese script
 - 🎚️ **Audio Mixing** — Balance original audio with voice-over (0-100%)
 - ⏱️ **Auto-Sync** — Voiceover tempo adjustment to match video duration
 - 🔔 **Background Export** — Navigate freely while rendering, get notified when your video is ready
+
+---
+
+## 📸 Screenshots
+
+<div align="center">
+  <img src="https://github.com/user-attachments/assets/a439223b-9b26-4d75-bf37-1329b0147456" alt="NarrateMM Landing Page" width="900" />
+  <p><em>Landing page — Turn any video into a Burmese recap in minutes</em></p>
+</div>
+
+<br />
+
+### ✨ Core Features
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./narratemm-frontend/public/landing/hero-script.png" alt="AI Script Generation" width="450" />
+      <br />
+      <sub><b>✍️ AI-Generated Burmese Scripts</b></sub>
+      <br />
+      <sub>Gemini AI writes recap scripts in 4 styles — no prompting needed</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./narratemm-frontend/public/landing/hero-editor.png" alt="Visual Subtitle Editor" width="450" />
+      <br />
+      <sub><b>🎨 Visual Subtitle Editor</b></sub>
+      <br />
+      <sub>Perfect Myanmar Unicode rendering with live preview</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="./narratemm-frontend/public/landing/hero-export.png" alt="Export & Download" width="700" />
+      <br />
+      <sub><b>🎬 Export & Download</b></sub>
+      <br />
+      <sub>Background rendering with browser notifications — preview and download in one click</sub>
+    </td>
+  </tr>
+</table>
+
+<br />
 
 ---
 
@@ -332,17 +394,25 @@ NarrateMM uses a **6-step wizard**:
 
 ---
 
-## 🎨 Subtitle Customization
+## 🎨 Customization Options
 
-The editor supports:
+### Subtitles
+- Position — Drag-and-drop anywhere on the video frame
+- Width — Resize caption box (30% - 100%)
+- Font — Padauk, Pyidaungsu, Noto Serif Myanmar, Myanmar3
+- Size — Smart recommendations per aspect ratio
+- Colors — Font, background, outline (with color pickers)
+- Border styles — Outline, Box, Shadow, None
+- Outline thickness — 0-5px
 
-- **Custom positioning** — Drag-and-drop anywhere on video
-- **Width control** — Resize caption box (30% - 100%)
-- **Font selection** — Padauk, Pyidaungsu, Noto Serif Myanmar, Myanmar3
-- **Font size** — Smart recommendations per aspect ratio
-- **Colors** — Font color, background color, outline color
-- **Border styles** — Outline, Box, Shadow, None
-- **Outline thickness** — 0-5px adjustable
+### Watermark
+- Position — 9 snap points or free drag
+- Size — 30% to 200%
+- Opacity — 10% to 100%
+
+### Audio
+- Mix ratio — Original audio vs. voice-over (0% to 100%)
+- Presets — Voice Only, Balanced, Background
 
 ---
 
@@ -454,15 +524,13 @@ This project is licensed under the **MIT License** — see [LICENSE](LICENSE) fi
 
 ## 👤 Author
 
-**Zarn Holland**  
+**Zarni Tun**  
 📧 zarnn872@gmail.com  
 🐙 [GitHub](https://github.com/zarn-chalamet)
 
 ---
 
 <div align="center">
-
-**Made for Myanmar content creators**
 
 ⭐ Star this repo if you find it useful!
 
