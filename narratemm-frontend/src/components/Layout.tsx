@@ -11,7 +11,8 @@ import {
   Menu,
   X,
   Sparkles,
-  ArrowUpRight
+  ArrowUpRight,
+  Clapperboard
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { Logo } from './ui/Logo';
@@ -40,6 +41,7 @@ export const Layout: React.FC = () => {
     { name: 'New Project', href: '/new-project', icon: FolderPlus },
     { name: 'History', href: '/history', icon: History },
     { name: 'Settings', href: '/settings', icon: Settings },
+    { name: 'Long Recap', href: '/long-recap', icon: Clapperboard },
   ];
 
   const handleLogout = () => {

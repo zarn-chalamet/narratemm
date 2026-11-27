@@ -13,6 +13,7 @@ import { resumeActiveExports } from './components/hooks/useExportWatcher';
 import { requestNotificationPermission } from './store/notificationStore';
 import { AboutPage } from './pages/AboutPage';
 import { LandingPage } from './pages/LandingPage';
+import { LongRecapPage } from './pages/LongRecapPage';
 
 // Protected Route wrapper
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -37,16 +38,12 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 export default function App() {
-  // runs once on app startup
   const { isAuthenticated } = useAuthStore();
 
   useEffect(() => {
-    // Only resume exports if user is logged in (avoids 401 polling errors)
     if (isAuthenticated) {
       resumeActiveExports();
     }
-    
-    // Ask for browser notification permission (only prompts once)
     requestNotificationPermission();
   }, [isAuthenticated]);
 
@@ -55,26 +52,38 @@ export default function App() {
       <Routes>
         {/* Public routes */}
         <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={
-          <PublicRoute>
-            <LoginPage />
-          </PublicRoute>
-        } />
-        <Route path="/register" element={
-          <PublicRoute>
-            <RegisterPage />
-          </PublicRoute>
-        } />
-
         <Route path="/about" element={<AboutPage />} />
-        
-        {/* Protected routes */}
-        <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+        <Route
+          path="/login"
+          element={
+            <PublicRoute>
+              <LoginPage />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <PublicRoute>
+              <RegisterPage />
+            </PublicRoute>
+          }
+        />
+
+        {/* Protected routes WITH Sidebar & Top Layout */}
+        <Route
+          element={
+            <ProtectedRoute>
+              <Layout />
+            </ProtectedRoute>
+          }
+        >
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/new-project" element={<NewProjectPage />} />
           <Route path="/project/:id" element={<ProjectPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/long-recap" element={<LongRecapPage />} />
         </Route>
         
         {/* Fallback */}
