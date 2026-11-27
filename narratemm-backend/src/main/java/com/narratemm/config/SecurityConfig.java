@@ -34,6 +34,9 @@ public class SecurityConfig {
                     "/api/voice/audio/**",
                     "/api/export/download/**",  
                     "/api/export/preview/**",
+                    "/api/long/progress/**",
+                    "/api/long/download/**",
+                    "/api/long/status/**",
                     "/h2-console/**",
                     "/ws/**",
                     "/ws"

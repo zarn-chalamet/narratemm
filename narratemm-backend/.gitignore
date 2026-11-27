@@ -17,6 +17,9 @@ narratemm-backend/data/
 # storage project
 storage/
 
+# exported video files
+exports/
+
 # font
 tools/
 
